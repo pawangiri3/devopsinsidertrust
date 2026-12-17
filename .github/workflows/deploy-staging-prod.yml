@@ -1,0 +1,117 @@
+name: Deploy Staging & Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        type: choice
+        required: true
+        options:
+          - staging
+          - prod
+        default: 'staging'
+      image-tag:
+        description: 'Docker image tag to deploy'
+        type: string
+        required: true
+        default: 'latest'
+      approve-plan:
+        description: 'Apply Terraform plan'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+  id-token: write      # Required for OIDC
+  pull-requests: write
+
+env:
+  RESOURCE_GROUPS:
+    staging: devopsinsidertrust-staging-rg
+    prod: devopsinsidertrust-prod-rg
+  AKS_CLUSTERS:
+    staging: devopsinsidertrust-staging-aks
+    prod: devopsinsidertrust-prod-aks
+  ACR_NAME: ditacrhddev
+  REGISTRY: ditacrhddev.azurecr.io
+  NAMESPACES:
+    staging: devopsinsidertrust-staging
+    prod: devopsinsidertrust-prod
+  HELM_CHART_DIR: deployment/helm
+
+jobs:
+  deploy:
+    name: Deploy to ${{ github.event.inputs.environment }}
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Set Environment Variables
+        run: |
+          echo "RG=${{ env.RESOURCE_GROUPS[github.event.inputs.environment] }}" >> $GITHUB_ENV
+          echo "AKS=${{ env.AKS_CLUSTERS[github.event.inputs.environment] }}" >> $GITHUB_ENV
+          echo "NS=${{ env.NAMESPACES[github.event.inputs.environment] }}" >> $GITHUB_ENV
+
+      - name: Get AKS Credentials
+        uses: azure/aks-set-context@v4
+        with:
+          resource-group: ${{ env.RG }}
+          cluster-name: ${{ env.AKS }}
+
+      - name: Create Namespace
+        run: kubectl create namespace ${{ env.NS }} --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Login to ACR
+        uses: azure/docker-login@v1
+        with:
+          login-server: ${{ env.REGISTRY }}
+          username: ${{ secrets.ACR_USERNAME }}
+          password: ${{ secrets.ACR_PASSWORD }}
+
+      - name: Deploy MySQL Chart
+        run: |
+          helm upgrade --install mysql ${{ env.HELM_CHART_DIR}}/mysql \
+            --namespace ${{ env.NS }} --create-namespace \
+            --set env.MYSQL_ROOT_PASSWORD=${{ secrets.MYSQL_ROOT_PASSWORD }} \
+            --set env.MYSQL_PASSWORD=${{ secrets.MYSQL_PASSWORD }}
+
+      - name: Deploy api-gateway
+        run: |
+          helm upgrade --install api-gateway ${{ env.HELM_CHART_DIR}}/api-gateway \
+            --namespace ${{ env.NS }} \
+            --set image.tag=${{ github.event.inputs.image-tag }} \
+            --set env.ASPNETCORE_ENVIRONMENT=Production
+
+      - name: Deploy user-service
+        run: |
+          helm upgrade --install user-service ${{ env.HELM_CHART_DIR}}/user-service \
+            --namespace ${{ env.NS }} \
+            --set image.tag=${{ github.event.inputs.image-tag }} \
+            --set env.ASPNETCORE_ENVIRONMENT=Production
+
+      - name: Deploy fundraising-service
+        run: |
+          helm upgrade --install fundraising-service ${{ env.HELM_CHART_DIR}}/fundraising-service \
+            --namespace ${{ env.NS }} \
+            --set image.tag=${{ github.event.inputs.image-tag }} \
+            --set env.ASPNETCORE_ENVIRONMENT=Production
+
+      - name: Deploy frontend
+        run: |
+          helm upgrade --install frontend ${{ env.HELM_CHART_DIR}}/frontend \
+            --namespace ${{ env.NS }} \
+            --set image.tag=${{ github.event.inputs.image-tag }}
+
+      - name: Verify Deployments
+        run: kubectl get deployments -n ${{ env.NS }}

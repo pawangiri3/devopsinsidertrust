@@ -1,0 +1,51 @@
+replicaCount: 1
+
+image:
+  repository: mysql
+  tag: 8.0
+  pullPolicy: IfNotPresent
+
+nameOverride: ""
+fullnameOverride: ""
+
+imagePullSecrets: []
+
+service:
+  type: ClusterIP
+  port: 3306
+
+env:
+  MYSQL_ROOT_PASSWORD: "CHANGE_ME_FROM_KEY_VAULT"
+  MYSQL_DATABASE: "devopsinsidertrust"
+  MYSQL_USER: "devopsuser"
+  MYSQL_PASSWORD: "CHANGE_ME_FROM_KEY_VAULT"
+
+persistence:
+  enabled: true
+  storageClass: ""
+  accessMode: ReadWriteOnce
+  size: 20Gi
+
+resources:
+  limits:
+    cpu: "500m"
+    memory: "512Mi"
+  requests:
+    cpu: "250m"
+    memory: "256Mi"
+
+livenessProbe:
+  tcpSocket:
+    port: 3306
+  initialDelaySeconds: 30
+  periodSeconds: 30
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+readinessProbe:
+  tcpSocket:
+    port: 3306
+  initialDelaySeconds: 10
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3

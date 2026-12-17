@@ -1,0 +1,129 @@
+name: Deploy Dev
+
+on:
+  push:
+    branches: [ develop ]
+
+permissions:
+  contents: read
+  id-token: write      # Required for OIDC
+  pull-requests: write
+
+env:
+  RESOURCE_GROUP: devopsinsidertrust-dev-rg
+  AKS_NAME: devopsinsidertrust-dev-aks
+  ACR_NAME: ditacrhddev
+  REGISTRY: ditacrhddev.azurecr.io
+  NAMESPACE: devopsinsidertrust-dev
+  HELM_CHART_DIR: deployment/helm
+
+jobs:
+  build-and-push:
+    name: Build & Push Docker Images to ACR
+    runs-on: ubuntu-latest
+    outputs:
+      image-tag: ${{ steps.tag.outputs.image-tag }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Set Image Tag
+        id: tag
+        run: |
+          SHORT_SHA=$(echo ${{ github.sha }} | cut -c1-8)
+          echo "image-tag=dev-${SHORT_SHA}" >> $GITHUB_OUTPUT
+
+      - name: Login to ACR
+        uses: azure/docker-login@v1
+        with:
+          login-server: ${{ env.REGISTRY }}
+          username: ${{ secrets.ACR_USERNAME }}
+          password: ${{ secrets.ACR_PASSWORD }}
+
+      - name: Build & Push api-gateway
+        run: |
+          docker build -t ${{ env.REGISTRY }}/api-gateway:${{ steps.tag.outputs.image-tag }} -f api-gateway/Dockerfile .
+          docker push ${{ env.REGISTRY }}/api-gateway:${{ steps.tag.outputs.image-tag }}
+
+      - name: Build & Push user-service
+        run: |
+          docker build -t ${{ env.REGISTRY }}/user-service:${{ steps.tag.outputs.image-tag }} -f services/user-service/Dockerfile services/user-service/
+          docker push ${{ env.REGISTRY }}/user-service:${{ steps.tag.outputs.image-tag }}
+
+      - name: Build & Push fundraising-service
+        run: |
+          docker build -t ${{ env.REGISTRY }}/fundraising-service:${{ steps.tag.outputs.image-tag }} -f services/fundraising-service/Dockerfile services/fundraising-service/
+          docker push ${{ env.REGISTRY }}/fundraising-service:${{ steps.tag.outputs.image-tag }}
+
+      - name: Build & Push frontend
+        run: |
+          docker build -t ${{ env.REGISTRY }}/frontend:${{ steps.tag.outputs.image-tag }} -f frontend/Dockerfile frontend/
+          docker push ${{ env.REGISTRY }}/frontend:${{ steps.tag.outputs.image-tag }}
+
+  deploy-dev:
+    name: Deploy to AKS Dev
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Get AKS Credentials
+        uses: azure/aks-set-context@v4
+        with:
+          resource-group: ${{ env.RESOURCE_GROUP }}
+          cluster-name: ${{ env.AKS_NAME }}
+
+      - name: Create Namespace
+        run: kubectl create namespace ${{ env.NAMESPACE }} --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Install / Upgrade MySQL Chart
+        run: |
+          helm upgrade --install mysql ${{ env.HELM_CHART_DIR}}/mysql \
+            --namespace ${{ env.NAMESPACE }} --create-namespace \
+            --set env.MYSQL_ROOT_PASSWORD=${{ secrets.MYSQL_ROOT_PASSWORD }} \
+            --set env.MYSQL_PASSWORD=${{ secrets.MYSQL_PASSWORD }}
+
+      - name: Deploy api-gateway via Helm
+        run: |
+          helm upgrade --install api-gateway ${{ env.HELM_CHART_DIR}}/api-gateway \
+            --namespace ${{ env.NAMESPACE }} \
+            --set image.tag=${{ needs.build-and-push.outputs.image-tag }} \
+            --set env.ASPNETCORE_ENVIRONMENT=Production
+
+      - name: Deploy user-service via Helm
+        run: |
+          helm upgrade --install user-service ${{ env.HELM_CHART_DIR}}/user-service \
+            --namespace ${{ env.NAMESPACE }} \
+            --set image.tag=${{ needs.build-and-push.outputs.image-tag }} \
+            --set env.ASPNETCORE_ENVIRONMENT=Production
+
+      - name: Deploy fundraising-service via Helm
+        run: |
+          helm upgrade --install fundraising-service ${{ env.HELM_CHART_DIR}}/fundraising-service \
+            --namespace ${{ env.NAMESPACE }} \
+            --set image.tag=${{ needs.build-and-push.outputs.image-tag }} \
+            --set env.ASPNETCORE_ENVIRONMENT=Production
+
+      - name: Deploy frontend via Helm
+        run: |
+          helm upgrade --install frontend ${{ env.HELM_CHART_DIR}}/frontend \
+            --namespace ${{ env.NAMESPACE }} \
+            --set image.tag=${{ needs.build-and-push.outputs.image-tag }}
+
+      - name: Verify Deployments
+        run: kubectl get deployments -n ${{ env.NAMESPACE }}

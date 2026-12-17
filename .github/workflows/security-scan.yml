@@ -1,0 +1,87 @@
+name: Security & Vulnerability Scan
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+  schedule:
+    - cron: '0 2 * * 1' # Every Monday at 02:00 UTC
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  codeql-analysis:
+    name: CodeQL Security Scan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [ 'csharp', 'javascript-typescript' ]
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+
+      - name: Setup .NET
+        if: matrix.language == 'csharp'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build C# Code
+        if: matrix.language == 'csharp'
+        run: dotnet build DevOpsInsiderTrust.sln -c Release
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3
+
+  secret-scan:
+    name: Secret & Credential Leak Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Secret Scan with Trufflehog
+        uses: trufflesecurity/trufflehog-action@main
+        with:
+          extra_args: --only-verified
+
+  docker-scan:
+    name: Dockerfile & Image Scan
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [ 'user-service', 'fundraising-service', 'api-gateway', 'frontend' ]
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Build Local Image
+        run: |
+          if [ "${{ matrix.service }}" = "frontend" ]; then
+            docker build -t local/${{ matrix.service }}:test -f frontend/Dockerfile frontend/
+          elif [ "${{ matrix.service }}" = "api-gateway" ]; then
+            docker build -t local/${{ matrix.service }}:test -f api-gateway/Dockerfile .
+          else
+            docker build -t local/${{ matrix.service }}:test -f services/${{ matrix.service }}/Dockerfile .
+          fi
+
+      - name: Scan Image with Trivy
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: 'local/${{ matrix.service }}:test'
+          format: 'table'
+          exit-code: '0' # Set to '1' to fail on critical vulnerabilities in strict enforcement
+          ignore-unfixed: true
+          vuln-type: 'os,library'
+          severity: 'CRITICAL,HIGH'

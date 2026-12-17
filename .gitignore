@@ -1,28 +1,83 @@
-# Angular specific
+# =============================================================================
+# DevOpsInsiderTrust — .gitignore
+# =============================================================================
+
+# --- .NET ---
+/bin/
+/obj/
+/out/
+*.user
+*.userosscache
+*.sln.cache
+*.DotSettings.user
+[Rr]esults/
+[Rr]elease/
+[Rr]eleases/
+[Bb]uild/
+[Bb]uild[Ll]og.*
+*.[Cc]ache
+*.[Cc]rashDump
+*.[Dd]ump
+[Dd]ebug/
+[Dd]ebugPublic/
+[Ii]nt[Ee]nt[Ee]nt/
+[Tt]est[Rr]esult*/
+coverlet/**
+
+# --- Node / Frontend ---
+node_modules/
 /dist/
+/out/
 /out-tsc/
 /tmp/
 /coverage/
-/e2e/test-output/
-/.angular/
-.angular/
-
-# Node modules and dependency files
-/node_modules/
-/package-lock.json
-/yarn.lock
-
-# Environment files
-/.env
-
-# Angular CLI and build artefacts
-/.angular-cli.json
-/.ng/
-
-# TypeScript cache
+/.e2e/test-output/
+/.next/
+.nuxt/
+build/
 *.tsbuildinfo
-
-# Logs
+.eslintcache
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+pnpm-debug.log*
+
+# --- Environment files ---
+.env
+.env.*
+!.env.example
+!.env.template
+
+# --- Terraform ---
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.backup
+*.tfvars
+*.tfvars.json
+*.tfplan
+*.tfplan.json
+crash.log
+crash.*.log
+
+# --- IDE / Editors ---
+.vs/
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# --- Logs ---
+*.log
+logs/
+
+# --- OS ---
+__pycache__/
+*.py[cod]
+*$py.class
+
+# --- Misc ---
+*.zip

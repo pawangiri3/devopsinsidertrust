@@ -1,0 +1,6 @@
+apiVersion: v2
+name: fundraising-service
+description: DevOpsInsiderTrust Fundraising Service Helm chart
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

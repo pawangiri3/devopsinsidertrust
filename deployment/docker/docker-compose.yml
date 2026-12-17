@@ -1,0 +1,116 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: dit-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-devopsinsidertrust}
+      MYSQL_USER: ${MYSQL_USER:-devopsuser}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-devopspass}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-devopsrootpass}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: dit-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+
+  api-gateway:
+    image: ditacrhddev.azurecr.io/api-gateway:latest
+    container_name: dit-api-gateway
+    restart: unless-stopped
+    depends_on:
+      user-service:
+        condition: service_healthy
+      fundraising-service:
+        condition: service_healthy
+    ports:
+      - "5000:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      USERS_SERVICE_URL: http://user-service:8080/
+      FUNDRAISING_SERVICE_URL: http://fundraising-service:8080/
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  user-service:
+    image: ditacrhddev.azurecr.io/user-service:latest
+    container_name: dit-user-service
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "5001:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: server=mysql;port=3306;database=devopsinsidertrust;user=devopsuser;password=devopspass
+      Jwt__Key: ${DEV_JWT_KEY:-DEV_ONLY_CHANGE_THIS_TO_A_LONG_RANDOM_SECRET_1234567890}
+      Jwt__Issuer: DevOpsInsiderTrust.Identity
+      Jwt__Audience: DevOpsInsiderTrust.Client
+      Cors__AllowedOrigins: http://localhost:5173
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  fundraising-service:
+    image: ditacrhddev.azurecr.io/fundraising-service:latest
+    container_name: dit-fundraising-service
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "5002:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: server=mysql;port=3306;database=fundraising_db;user=fundraisinguser;password=devopspass
+      Jwt__Key: ${JWT_KEY:-DEV_ONLY_CHANGE_THIS_TO_A_LONG_RANDOM_SECRET_1234567890}
+      Jwt__Issuer: DevOpsInsiderTrust.Identity
+      Jwt__Audience: DevOpsInsiderTrust.Client
+      Cors__AllowedOrigins: http://localhost:5173
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  frontend:
+    image: ditacrhddev.azurecr.io/frontend:latest
+    container_name: dit-frontend
+    restart: unless-stopped
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    ports:
+      - "5173:80"
+    environment:
+      VITE_API_BASE_URL: http://localhost:5000
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:80/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  mysql-data:
+  redis-data:
