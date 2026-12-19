@@ -1,11 +1,18 @@
-output "workspace_id" {
-  value = azurerm_log_analytics_workspace.law.id
+# -----------------------------------------------------------------------------
+# Module: Log Analytics — Outputs
+# -----------------------------------------------------------------------------
+
+output "workspaces" {
+  description = "Map of workspace names to their attributes."
+  value = {
+    for k, w in azurerm_log_analytics_workspace.law : k => {
+      id   = w.id
+      name = w.name
+    }
+  }
 }
 
-output "workspace_name" {
-  value = azurerm_log_analytics_workspace.law.name
-}
-
-output "workspace_customer_id" {
-  value = azurerm_log_analytics_workspace.law.workspace_id
+output "workspace_ids" {
+  description = "List of Log Analytics workspace IDs."
+  value       = [for w in azurerm_log_analytics_workspace.law : w.id]
 }

@@ -1,54 +1,43 @@
 # -----------------------------------------------------------------------------
-# Module: Networking (VNet, Subnets, NSGs)
+# Module: Networking (VNet + Subnets)
+# Creates one or more VNets with nested subnet maps using for_each.
+# NSG resources are intentionally NOT created here — use the dedicated nsg module.
 # -----------------------------------------------------------------------------
 
+locals {
+  flattened_subnets = merge([
+    for vnet_key, vnet in var.virtual_networks : {
+      for subnet_key, subnet in vnet.subnets : "${vnet_key}.${subnet_key}" => subnet
+    }
+  ]...)
+}
+
 resource "azurerm_virtual_network" "vnet" {
-  name                = var.vnet_name
+  for_each = var.virtual_networks
+
+  name                = each.value.name
   location            = var.location
   resource_group_name = var.resource_group_name
-  address_space       = var.address_space
+  address_space       = each.value.address_space
   tags                = var.tags
 }
 
-resource "azurerm_subnet" "aks_subnet" {
-  name                 = var.aks_subnet_name
-  resource_group_name  = var.resource_group_name
-  virtual_network_name = azurerm_virtual_network.vnet.name
-  address_prefixes     = var.aks_subnet_address_prefixes
-}
+resource "azurerm_subnet" "subnet" {
+  for_each = local.flattened_subnets
 
-resource "azurerm_subnet" "db_subnet" {
-  name                 = var.db_subnet_name
+  name                 = each.value.name
   resource_group_name  = var.resource_group_name
-  virtual_network_name = azurerm_virtual_network.vnet.name
-  address_prefixes     = var.db_subnet_address_prefixes
+  virtual_network_name = azurerm_virtual_network.vnet[split(".", each.key)[0]].name
+  address_prefixes     = each.value.address_prefixes
 
-  delegation {
-    name = "mysql-delegation"
-    service_delegation {
-      name = "Microsoft.DBforMySQL/flexibleServers"
-      actions = [
-        "Microsoft.Network/virtualNetworks/subnets/join/action",
-      ]
+  dynamic "delegation" {
+    for_each = each.value.delegation
+    content {
+      name = delegation.value.name
+      service_delegation {
+        name    = delegation.value.service_delegation_name
+        actions = delegation.value.actions
+      }
     }
   }
-}
-
-resource "azurerm_subnet" "endpoints_subnet" {
-  name                 = var.endpoints_subnet_name
-  resource_group_name  = var.resource_group_name
-  virtual_network_name = azurerm_virtual_network.vnet.name
-  address_prefixes     = var.endpoints_subnet_address_prefixes
-}
-
-resource "azurerm_network_security_group" "nsg" {
-  name                = "${var.vnet_name}-nsg"
-  location            = var.location
-  resource_group_name = var.resource_group_name
-  tags                = var.tags
-}
-
-resource "azurerm_subnet_network_security_group_association" "aks_nsg" {
-  subnet_id                 = azurerm_subnet.aks_subnet.id
-  network_security_group_id = azurerm_network_security_group.nsg.id
 }

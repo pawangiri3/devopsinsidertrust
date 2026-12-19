@@ -12,7 +12,7 @@ namespace UserService.Controllers;
 
 [ApiController]
 [Route("api/v1/users")]
-public class UsersController(
+public partial class UsersController(
     UserDbContext db,
     IPasswordHasher<ApplicationUser> passwordHasher,
     IJwtTokenService tokenService) : ControllerBase

@@ -3,7 +3,7 @@ using UserService.Models;
 
 namespace UserService.Data;
 
-public class UserDbContext(DbContextOptions<UserDbContext> options) : DbContext(options)
+public partial class UserDbContext(DbContextOptions<UserDbContext> options) : DbContext(options)
 {
     public DbSet<ApplicationUser> Users => Set<ApplicationUser>();
 

@@ -1,0 +1,136 @@
+# -----------------------------------------------------------------------------
+# DevOpsInsiderTrust — Development Environment terraform.tfvars
+# Copy this file to terraform.tfvars (not committed to Git) and fill in real values.
+# Never commit passwords, API keys, or client secrets to version control.
+# -----------------------------------------------------------------------------
+
+subscription_id = "c092c13a-d7af-4793-ae05-23cec0a01cf9"
+tenant_id       = "c6a26216-d103-4c0d-b53d-fe80469afb9d"
+environment     = "dev"
+location        = "centralindia"
+
+project_name = "devopsinsidertrust"
+
+tags = {
+  Environment = "dev"
+  Project     = "DevOpsInsiderTrust"
+  ManagedBy   = "Terraform"
+}
+
+resource_groups = {
+  main = {
+    name     = "rg-devopsinsidertrust-dev"
+    location = "centralindia"
+  }
+}
+
+virtual_networks = {
+  main = {
+    name = "vnet-devopsinsidertrust-dev"
+    address_space = ["10.0.0.0/16"]
+    subnets = {
+      aks = {
+        name             = "snet-aks"
+        address_prefixes = ["10.0.1.0/24"]
+      }
+      db = {
+        name             = "snet-db"
+        address_prefixes = ["10.0.2.0/24"]
+        delegation = [
+          {
+            name                   = "mysql-delegation"
+            service_delegation_name = "Microsoft.DBforMySQL/flexibleServers"
+            actions                = ["Microsoft.Network/virtualNetworks/subnets/join/action"]
+          }
+        ]
+      }
+      endpoints = {
+        name             = "snet-endpoints"
+        address_prefixes = ["10.0.3.0/24"]
+      }
+    }
+  }
+}
+
+network_security_groups = {
+  aks = {
+    name = "nsg-aks-dev"
+    rules = {
+      allow_https = {
+        name                       = "Allow-HTTPS-Inbound"
+        priority                   = 100
+        direction                  = "Inbound"
+        access                     = "Allow"
+        protocol                   = "Tcp"
+        destination_port_range     = "443"
+        source_address_prefix      = "*"
+        destination_address_prefix = "*"
+      }
+    }
+  }
+}
+
+storage_accounts = {
+  tfstate = {
+    name                     = "stgditdev01"
+    account_tier             = "Standard"
+    account_replication_type = "LRS"
+    min_tls_version          = "TLS1_2"
+    versioning_enabled       = true
+    tfstate_container_name   = "tfstate"
+  }
+}
+
+container_registries = {
+  dev = {
+    name         = "ditacrhddev"
+    sku          = "Basic"
+    admin_enabled = true
+  }
+}
+
+aks_clusters = {
+  dev = {
+    name          = "aks-devopsinsidertrust-dev"
+    dns_prefix    = "dit-aks-dev"
+    kubernetes_version = "1.28.3"
+    default_node_pool = {
+      name               = "systempool"
+      node_count         = 1
+      vm_size            = "Standard_B2s"
+      os_disk_size_gb    = 50
+      enable_auto_scaling = true
+      min_count          = 1
+      max_count          = 4
+    }
+  }
+}
+
+key_vaults = {
+  dev = {
+    name                     = "kv-dit-dev-dev"
+    sku_name                 = "standard"
+    soft_delete_retention_days = 7
+    purge_protection_enabled = false
+  }
+}
+
+mysql_servers = {
+  dev = {
+    server_name       = "mysql-devopsinsidertrust-dev"
+    database_name     = "devopsinsidertrust"
+    admin_username    = "mysqladmin"
+    admin_password    = "" # <<< SET THIS via terraform.tfvars (not committed)
+    sku_name          = "B_Standard_B1ms"
+    storage_gb        = 32
+    backup_retention_days = 7
+  }
+}
+
+log_analytics_workspaces = {
+  dev = {
+    name            = "law-devopsinsidertrust-dev"
+    sku             = "PerGB2018"
+    retention_in_days = 30
+  }
+}

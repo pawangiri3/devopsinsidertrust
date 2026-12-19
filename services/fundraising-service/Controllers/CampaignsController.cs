@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Authorization;
 namespace FundraisingService.Controllers;
 
 [ApiController]
-[Route("api/[controller]")]
+[Route("api/v1/campaigns")]
 public class CampaignsController : ControllerBase
 {
     private readonly FundraisingDbContext _context;

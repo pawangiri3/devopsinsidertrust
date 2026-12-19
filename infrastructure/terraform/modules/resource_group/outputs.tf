@@ -1,14 +1,24 @@
-output "name" {
-  value       = azurerm_resource_group.rg.name
-  description = "The name of the resource group"
+# -----------------------------------------------------------------------------
+# Module: Resource Group — Outputs
+# -----------------------------------------------------------------------------
+
+output "resource_groups" {
+  description = "Map of resource group names to their attributes."
+  value = {
+    for k, rg in azurerm_resource_group.this : k => {
+      id       = rg.id
+      name     = rg.name
+      location = rg.location
+    }
+  }
 }
 
-output "location" {
-  value       = azurerm_resource_group.rg.location
-  description = "The location of the resource group"
+output "names" {
+  description = "List of resource group names."
+  value       = [for rg in azurerm_resource_group.this : rg.name]
 }
 
-output "id" {
-  value       = azurerm_resource_group.rg.id
-  description = "The ID of the resource group"
+output "ids" {
+  description = "List of resource group IDs."
+  value       = [for rg in azurerm_resource_group.this : rg.id]
 }

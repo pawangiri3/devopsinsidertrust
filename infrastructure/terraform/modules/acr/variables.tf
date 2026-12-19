@@ -1,27 +1,32 @@
+# -----------------------------------------------------------------------------
+# Module: ACR — Input Variables
+# -----------------------------------------------------------------------------
+
 variable "resource_group_name" {
-  type = string
+  description = "Name of the resource group where ACRs will be created."
+  type        = string
 }
 
 variable "location" {
-  type = string
-}
-
-variable "acr_name" {
+  description = "Azure region for ACR resources."
   type        = string
-  description = "Must be globally unique, alphanumeric only"
 }
 
-variable "sku" {
-  type    = string
-  default = "Standard"
-}
-
-variable "admin_enabled" {
-  type    = bool
-  default = false
+variable "registries" {
+  description = "Map of container registries to create."
+  type = map(object({
+    name          = string
+    sku           = optional(string, "Standard")
+    admin_enabled = optional(bool, false)
+  }))
+  validation {
+    condition     = length(var.registries) > 0
+    error_message = "At least one container registry must be defined."
+  }
 }
 
 variable "tags" {
-  type    = map(string)
-  default = {}
+  description = "Common tags applied to all resources."
+  type        = map(string)
+  default     = {}
 }
