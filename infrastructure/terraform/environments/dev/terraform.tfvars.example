@@ -93,15 +93,12 @@ aks_clusters = {
   dev = {
     name          = "aks-devopsinsidertrust-dev"
     dns_prefix    = "dit-aks-dev"
-    kubernetes_version = "1.28.3"
+    kubernetes_version = "1.35.0"
     default_node_pool = {
       name               = "systempool"
       node_count         = 1
       vm_size            = "Standard_B2s"
       os_disk_size_gb    = 50
-      enable_auto_scaling = true
-      min_count          = 1
-      max_count          = 4
     }
   }
 }
