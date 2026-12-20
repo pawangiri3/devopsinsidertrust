@@ -19,9 +19,7 @@ resource "azurerm_kubernetes_cluster" "aks" {
     node_count      = each.value.default_node_pool.node_count
     vm_size         = each.value.default_node_pool.vm_size
     vnet_subnet_id  = var.vnet_subnet_id
-    os_disk_size_gb = each.value.default_node_pool.os_disk_size_gb
-    min_count       = each.value.default_node_pool.min_count
-    max_count       = each.value.default_node_pool.max_count
+    os_disk_size_gb = each.value.default_node_pool.os_disk_gb
   }
 
   identity {
@@ -32,6 +30,8 @@ resource "azurerm_kubernetes_cluster" "aks" {
     network_plugin    = "azure"
     load_balancer_sku = "standard"
     network_policy    = "azure"
+    service_cidr      = each.value.service_cidr
+    dns_service_ip    = each.value.dns_service_ip
   }
 
   tags = var.tags

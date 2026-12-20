@@ -97,7 +97,7 @@ aks_clusters = {
     default_node_pool = {
       name               = "systempool"
       node_count         = 1
-      vm_size            = "Standard_B2s"
+      vm_size            = "Standard_D2as_v4"
       os_disk_size_gb    = 50
     }
   }
@@ -117,7 +117,7 @@ mysql_servers = {
     server_name       = "mysql-devopsinsidertrust-dev"
     database_name     = "devopsinsidertrust"
     admin_username    = "mysqladmin"
-    admin_password    = "" # <<< SET THIS via terraform.tfvars (not committed)
+    admin_password    = "mysqladmin@123" # <<< SET THIS via terraform.tfvars (not committed)
     sku_name          = "B_Standard_B1ms"
     storage_gb        = 32
     backup_retention_days = 7

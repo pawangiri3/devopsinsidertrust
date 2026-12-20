@@ -23,6 +23,8 @@ variable "clusters" {
     name               = string
     dns_prefix         = string
     kubernetes_version = optional(string, "1.35.0")
+    service_cidr       = optional(string, "10.1.0.0/16")
+    dns_service_ip     = optional(string, "10.1.0.10")
     default_node_pool = object({
       name        = optional(string, "systempool")
       node_count  = optional(number, 2)
